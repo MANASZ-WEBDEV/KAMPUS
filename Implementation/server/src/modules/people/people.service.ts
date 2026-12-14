@@ -4,6 +4,7 @@ import { LookingFlag }          from '@/models/lookingFlag.model';
 import { Block }                from '@/models/block.model';
 import { Dept }                 from '@/models/dept.model';
 import type { AuthUser }        from '@/shared/types';
+import { getVerifiedClubsMap, type VerifiedClubBadge } from '@/modules/clubs/club.service';
 import type { PeopleQuery }     from './people.schema';
 
 // ── Response shape ────────────────────────────────────────────────────────────
@@ -20,6 +21,7 @@ export interface PersonCard {
   department:   { id: string; code: string; name: string };
   year?:        number;
   skills:       string[];
+  verifiedClubs?: VerifiedClubBadge[];
   allowInvites: boolean;
   // isLooking is ONLY present when eventId was supplied in the query.
   // Absent otherwise — not defaulted to false — so clients can distinguish
@@ -79,13 +81,15 @@ export async function searchPeople(
     if (isBlocked) return { items: [], hasMore: false };
 
     const dept = found.department as unknown as { _id: mongoose.Types.ObjectId; code: string; name: string };
+    const clubsMap = await getVerifiedClubsMap([found._id.toString()]);
     const card: PersonCard = {
-      id:           found._id.toString(),
-      name:         found.name,
-      department:   { id: dept._id.toString(), code: dept.code, name: dept.name },
-      year:         found.year ?? undefined,
-      skills:       found.skills,
-      allowInvites: found.allowInvites,
+      id:            found._id.toString(),
+      name:          found.name,
+      department:    { id: dept._id.toString(), code: dept.code, name: dept.name },
+      year:          found.year ?? undefined,
+      skills:        found.skills,
+      verifiedClubs: clubsMap.get(found._id.toString()) ?? [],
+      allowInvites:  found.allowInvites,
     };
 
     // Annotate isLooking if eventId provided
@@ -180,6 +184,9 @@ export async function searchPeople(
     lookingSet = new Set(flags.map(f => f.userId.toString()));
   }
 
+  const pageUserIds = page.map(u => u._id.toString());
+  const clubsMap = await getVerifiedClubsMap(pageUserIds);
+
   // ── Step 6: Shape results ─────────────────────────────────────────────────
   const items: PersonCard[] = page.map(u => {
     const dept = u.department as unknown as {
@@ -189,12 +196,13 @@ export async function searchPeople(
     };
 
     const card: PersonCard = {
-      id:           u._id.toString(),
-      name:         u.name,
-      department:   { id: dept._id.toString(), code: dept.code, name: dept.name },
-      year:         u.year ?? undefined,
-      skills:       u.skills,
-      allowInvites: u.allowInvites,
+      id:            u._id.toString(),
+      name:          u.name,
+      department:    { id: dept._id.toString(), code: dept.code, name: dept.name },
+      year:          u.year ?? undefined,
+      skills:        u.skills,
+      verifiedClubs: clubsMap.get(u._id.toString()) ?? [],
+      allowInvites:  u.allowInvites,
     };
 
     // isLooking is only set when we have event context

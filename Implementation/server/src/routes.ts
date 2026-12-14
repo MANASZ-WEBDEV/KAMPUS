@@ -19,6 +19,7 @@ import { homeRouter }          from '@/modules/home/home.routes';
 import { notificationsRouter } from '@/modules/notifications/notification.routes';
 import { settingsRouter }      from '@/modules/settings/setting.routes';
 import { adminRouter }         from '@/modules/admin/admin.routes';
+import { clubsRouter }         from '@/modules/clubs/club.routes';
 
 /**
  * mountRoutes — registers all feature routers on the app.
@@ -111,6 +112,9 @@ export function mountRoutes(app: Application): void {
   // ── F-10: Admin & Settings ────────────────────────────────────────────────
   app.use('/api/v1/settings', settingsRouter);
   app.use('/api/v1/admin',    adminRouter);
+
+  // ── Clubs & Positions ──────────────────────────────────────────────────────
+  app.use('/api/v1/clubs',    clubsRouter);
 
   // ── 404 for unknown /api/* paths ──────────────────────────────────────────
   app.use('/api/*', (_req, res) => {

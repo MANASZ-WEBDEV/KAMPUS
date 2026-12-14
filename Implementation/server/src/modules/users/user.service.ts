@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { User } from '@/models/user.model';
 import { NotFoundError } from '@/shared/errors';
 import type { AuthUser } from '@/shared/types';
+import { getVerifiedClubsMap } from '@/modules/clubs/club.service';
 import type { UpdateMeBody } from './user.schema';
 
 // ── GET /api/v1/users/me ──────────────────────────────────────────────────────
@@ -14,6 +15,8 @@ export async function getMe(actor: AuthUser) {
 
   if (!user) throw new NotFoundError('User not found.');
 
+  const clubsMap = await getVerifiedClubsMap([user._id.toString()]);
+
   return {
     id: user._id.toString(),
     enrollmentNo: user.enrollmentNo,
@@ -24,6 +27,7 @@ export async function getMe(actor: AuthUser) {
     year: user.year,
     gender: user.gender ?? null,
     skills: user.skills,
+    verifiedClubs: clubsMap.get(user._id.toString()) ?? [],
     phone: user.phone ?? null,
     phoneVisible: user.phoneVisible,
     allowInvites: user.allowInvites,
@@ -90,12 +94,15 @@ export async function getUserById(_actor: AuthUser, targetId: string) {
   }
 
   // Spec: GET /users/:id — never returns phone or email
+  const clubsMap = await getVerifiedClubsMap([user._id.toString()]);
+
   return {
     id: user._id.toString(),
     name: user.name,
     branch: user.department,      // alias "branch" as per API spec
     year: user.year,
     skills: user.skills,
+    verifiedClubs: clubsMap.get(user._id.toString()) ?? [],
     allowInvites: user.allowInvites,
     role: user.role,
   };

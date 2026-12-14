@@ -34,7 +34,11 @@ export type NotifPayload =
     }
   | { type: 'link_expiring';     linkId:  string }
   | { type: 'team_invite';       regId: string; eventId: string; eventTitle: string; teamName: string; leaderName: string }
-  | { type: 'team_member_joined'; regId: string; eventId: string; eventTitle: string; teamName: string; memberName: string };
+  | { type: 'team_member_joined'; regId: string; eventId: string; eventTitle: string; teamName: string; memberName: string }
+  | { type: 'club_membership_requested'; membershipId: string; clubName: string; studentName: string; position: string }
+  | { type: 'club_membership_update'; membershipId: string; clubName: string; position: string; status: 'verified' | 'rejected'; reason?: string }
+  | { type: 'club_event_submitted'; eventId: string; eventTitle: string; clubName: string; studentName: string }
+  | { type: 'club_event_update'; eventId: string; eventTitle: string; clubName: string; status: 'approved' | 'published' | 'rejected'; reason?: string };
 
 // ── Email eligibility ─────────────────────────────────────────────────────────
 
@@ -190,6 +194,69 @@ export function buildEmailPayload(
         ctaUrl:   clientUrl('/teams/inbox'),
         ctaLabel: 'Review Request',
       };
+
+    case 'club_membership_requested':
+      return {
+        to:       userEmail,
+        name:     userName,
+        category: 'Club Verification',
+        subject:  `Club verification request: ${payload.studentName} (${payload.clubName})`,
+        heading:  `${payload.studentName} requested "${payload.position}" in ${payload.clubName}`,
+        body:     `Review and verify ${payload.studentName}'s claimed position ("${payload.position}") for ${payload.clubName} in your Faculty Club Review queue.`,
+        ctaUrl:   clientUrl('/clubs/reviews'),
+        ctaLabel: 'Review Request',
+      };
+
+    case 'club_membership_update': {
+      const verified = payload.status === 'verified';
+      return {
+        to:       userEmail,
+        name:     userName,
+        category: 'Club Update',
+        subject:  verified
+          ? `Club position verified: ${payload.clubName}`
+          : `Club position rejected: ${payload.clubName}`,
+        heading:  verified
+          ? `Your "${payload.position}" role in ${payload.clubName} is verified`
+          : `Your "${payload.position}" request for ${payload.clubName} was rejected`,
+        body:     verified
+          ? `You can now display this verified club badge on your profile and submit club events for faculty review.`
+          : `Reason: ${payload.reason ?? 'Not provided.'}`,
+        ctaUrl:   clientUrl('/profile'),
+        ctaLabel: 'View Profile',
+      };
+    }
+
+    case 'club_event_submitted':
+      return {
+        to:       userEmail,
+        name:     userName,
+        category: 'Club Event Approval',
+        subject:  `Event awaiting approval: ${payload.eventTitle}`,
+        heading:  `${payload.studentName} submitted "${payload.eventTitle}" for ${payload.clubName}`,
+        body:     `Review the event details and either publish it immediately or approve it for the student to publish.`,
+        ctaUrl:   clientUrl('/clubs/reviews'),
+        ctaLabel: 'Review Event',
+      };
+
+    case 'club_event_update': {
+      const msg =
+        payload.status === 'published'
+          ? `Your club event "${payload.eventTitle}" (${payload.clubName}) was approved and published live by faculty.`
+          : payload.status === 'approved'
+            ? `Your club event "${payload.eventTitle}" (${payload.clubName}) was approved! You can publish it from My Events whenever you're ready.`
+            : `Your club event "${payload.eventTitle}" (${payload.clubName}) was rejected. Reason: ${payload.reason ?? 'Not provided.'}`;
+      return {
+        to:       userEmail,
+        name:     userName,
+        category: 'Club Event Update',
+        subject:  `Club event ${payload.status}: ${payload.eventTitle}`,
+        heading:  `Club event ${payload.status}`,
+        body:     msg,
+        ctaUrl:   clientUrl(`/events/${payload.eventId}`),
+        ctaLabel: 'View Event',
+      };
+    }
   }
 }
 

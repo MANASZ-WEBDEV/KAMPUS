@@ -32,6 +32,13 @@ export const getMyEvents = asyncHandler<AuthRequest>(async (req, res: Response) 
   res.status(200).json({ data: result });
 });
 
+// ── GET /api/v1/events/club-pending ───────────────────────────────────────────
+
+export const getClubPendingEvents = asyncHandler<AuthRequest>(async (req, res: Response) => {
+  const result = await eventService.getClubPendingEvents(req.user);
+  res.status(200).json({ data: result });
+});
+
 // ── GET /api/v1/events/:id ────────────────────────────────────────────────────
 
 export const getEventById = asyncHandler<AuthRequest>(async (req, res: Response) => {
@@ -57,6 +64,20 @@ export const updateEvent = asyncHandler<AuthRequest>(async (req, res: Response) 
 
 export const publishEvent = asyncHandler<AuthRequest>(async (req, res: Response) => {
   const event = await eventService.publishEvent(req.user, req.params['id']!);
+  res.status(200).json({ data: event });
+});
+
+// ── PATCH /api/v1/events/:id/approve ─────────────────────────────────────────
+
+export const approveClubEvent = asyncHandler<AuthRequest>(async (req, res: Response) => {
+  const event = await eventService.approveClubEvent(req.user, req.params['id']!, req.body.mode);
+  res.status(200).json({ data: event });
+});
+
+// ── PATCH /api/v1/events/:id/reject ──────────────────────────────────────────
+
+export const rejectClubEvent = asyncHandler<AuthRequest>(async (req, res: Response) => {
+  const event = await eventService.rejectClubEvent(req.user, req.params['id']!, req.body.reason);
   res.status(200).json({ data: event });
 });
 

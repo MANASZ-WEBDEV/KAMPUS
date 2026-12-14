@@ -1,7 +1,13 @@
 import { Router } from 'express';
 import { requireAuth, requireRole, validate } from '@/shared/middleware';
 import { singleBannerUpload } from '@/shared/upload';
-import { createEventSchema, updateEventSchema, listEventsSchema } from './event.schema';
+import {
+  createEventSchema,
+  updateEventSchema,
+  listEventsSchema,
+  approveClubEventSchema,
+  rejectClubEventSchema,
+} from './event.schema';
 import { extractRequestSchema } from './extraction/extraction.schema';
 import { extractEvent } from './extraction/extraction.controller';
 import * as ctrl from './event.controller';
@@ -18,14 +24,22 @@ eventsRouter.get(
   ctrl.listEvents,
 );
 
-// GET /api/v1/events/my — own events (faculty/admin only)
-// NOTE: /my must be declared BEFORE /:id so Express matches it correctly
+// GET /api/v1/events/my — own events (faculty/admin, or student club-event creators)
+// NOTE: /my and /club-pending must be declared BEFORE /:id so Express matches them correctly
 eventsRouter.get(
   '/my',
   requireAuth,
-  requireRole(['faculty', 'dept_head', 'admin']),
+  requireRole(['student', 'faculty', 'dept_head', 'admin']),
   validate(listEventsSchema, 'query'),
   ctrl.getMyEvents,
+);
+
+// GET /api/v1/events/club-pending — student-submitted club events awaiting faculty approval
+eventsRouter.get(
+  '/club-pending',
+  requireAuth,
+  requireRole(['faculty', 'dept_head', 'admin']),
+  ctrl.getClubPendingEvents,
 );
 
 // GET /api/v1/events/:id — event detail
@@ -41,34 +55,52 @@ eventsRouter.get(
 eventsRouter.post(
   '/banner',
   requireAuth,
-  requireRole(['faculty', 'dept_head', 'admin']),
+  requireRole(['student', 'faculty', 'dept_head', 'admin']),
   singleBannerUpload,
   ctrl.uploadBanner,
 );
 
-// POST /api/v1/events — create draft
+// POST /api/v1/events — create draft (faculty+) or pending_approval club event (verified club student)
 eventsRouter.post(
   '/',
   requireAuth,
-  requireRole(['faculty', 'dept_head', 'admin']),
+  requireRole(['student', 'faculty', 'dept_head', 'admin']),
   validate(createEventSchema),
   ctrl.createEvent,
 );
 
-// PUT /api/v1/events/:id — edit (ownership checked in service)
+// PUT /api/v1/events/:id — edit (ownership & status checked in service)
 eventsRouter.put(
   '/:id',
   requireAuth,
-  requireRole(['faculty', 'dept_head', 'admin']),
+  requireRole(['student', 'faculty', 'dept_head', 'admin']),
   validate(updateEventSchema),
   ctrl.updateEvent,
 );
 
-// PATCH /api/v1/events/:id/publish — draft → published
+// PATCH /api/v1/events/:id/approve — faculty coordinator approves student club event
+eventsRouter.patch(
+  '/:id/approve',
+  requireAuth,
+  requireRole(['faculty', 'dept_head', 'admin']),
+  validate(approveClubEventSchema),
+  ctrl.approveClubEvent,
+);
+
+// PATCH /api/v1/events/:id/reject — faculty coordinator rejects student club event
+eventsRouter.patch(
+  '/:id/reject',
+  requireAuth,
+  requireRole(['faculty', 'dept_head', 'admin']),
+  validate(rejectClubEventSchema),
+  ctrl.rejectClubEvent,
+);
+
+// PATCH /api/v1/events/:id/publish — draft (faculty+) or approved club event (student) → published
 eventsRouter.patch(
   '/:id/publish',
   requireAuth,
-  requireRole(['faculty', 'dept_head', 'admin']),
+  requireRole(['student', 'faculty', 'dept_head', 'admin']),
   ctrl.publishEvent,
 );
 

@@ -73,6 +73,7 @@ export const createEventSchema = z
 
     registrationMode: z.enum(['in_app', 'external']).default('external'),
     registrationDeadline: isoDate,
+    clubId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid clubId').optional(),
 
     // ── F-3: Paste-to-Post metadata (optional — only set when creating via extraction) ──
     // rawMessage: the full original announcement text pasted by faculty.
@@ -210,7 +211,20 @@ export const listEventsSchema = z.object({
         .map((t) => t.trim())
         .filter(Boolean),
     )
-    .pipe(z.array(z.enum(['draft', 'published', 'registration_closed', 'concluded', 'archived'])))
+    .pipe(
+      z.array(
+        z.enum([
+          'draft',
+          'pending_approval',
+          'approved',
+          'rejected',
+          'published',
+          'registration_closed',
+          'concluded',
+          'archived',
+        ]),
+      ),
+    )
     .optional(),
 
   // Cursor-based pagination
@@ -227,3 +241,17 @@ export const eventIdSchema = z.object({
 });
 
 export type EventIdParam = z.infer<typeof eventIdSchema>;
+
+// ── Faculty Club Event Approval / Rejection ───────────────────────────────────
+
+export const approveClubEventSchema = z.object({
+  mode: z.enum(['publish_now', 'allow_student_publish']),
+});
+
+export type ApproveClubEventBody = z.infer<typeof approveClubEventSchema>;
+
+export const rejectClubEventSchema = z.object({
+  reason: z.string().trim().min(3, 'Rejection reason must be at least 3 characters').max(500),
+});
+
+export type RejectClubEventBody = z.infer<typeof rejectClubEventSchema>;

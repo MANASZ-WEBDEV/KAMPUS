@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import NodeCache from 'node-cache';
 import { Event, type IEvent } from '@/models/event.model';
 import { Bookmark } from '@/models/bookmark.model';
+import { Club } from '@/models/club.model';
+import { ClubMembership } from '@/models/clubMembership.model';
 import {
   NotFoundError,
   ForbiddenError,
@@ -15,7 +17,7 @@ import type {
   ListEventsQuery,
 } from './event.schema';
 import { Notification }            from '@/models/notification.model';
-import { buildEmailPayload }       from '@/modules/notifications/notification.service';
+import { buildEmailPayload, sendNotification } from '@/modules/notifications/notification.service';
 import { sendNotificationEmail }   from '@/services/email.service';
 import { invalidateAllHomeCaches } from '@/modules/home/home.service';
 import { invalidateCachePrefix } from '@/shared/cache';
@@ -57,6 +59,12 @@ export interface EventCard {
   registrationDeadline?: Date;
   counters: IEvent['counters'];
   status: IEvent['status'];
+  clubId?: string;
+  clubName?: string;
+  createdByRole?: IEvent['createdByRole'];
+  approvedBy?: string;
+  approvedAt?: Date;
+  rejectionReason?: string;
   postedBy: { id: string; name: string };
   isBookmarked: boolean;
   createdAt: Date;
@@ -102,6 +110,20 @@ function toEventCard(
       ? { id: (doc.postedBy as { _id: mongoose.Types.ObjectId; name: string })._id.toString(), name: (doc.postedBy as { _id: mongoose.Types.ObjectId; name: string }).name }
       : { id: doc.postedBy.toString(), name: '' };
 
+  const clubRef = doc.clubId as unknown as
+    | { _id: mongoose.Types.ObjectId; name: string }
+    | mongoose.Types.ObjectId
+    | undefined;
+  const clubId = clubRef
+    ? typeof clubRef === 'object' && '_id' in clubRef
+      ? clubRef._id.toString()
+      : (clubRef as mongoose.Types.ObjectId).toString()
+    : undefined;
+  const clubName =
+    clubRef && typeof clubRef === 'object' && 'name' in clubRef
+      ? clubRef.name
+      : undefined;
+
   return {
     id: doc._id.toString(),
     title: doc.title,
@@ -122,6 +144,12 @@ function toEventCard(
     registrationDeadline: doc.registrationDeadline,
     counters: doc.counters,
     status: doc.status,
+    clubId,
+    clubName,
+    createdByRole: doc.createdByRole,
+    approvedBy: doc.approvedBy ? doc.approvedBy.toString() : undefined,
+    approvedAt: doc.approvedAt,
+    rejectionReason: doc.rejectionReason,
     postedBy: poster,
     isBookmarked,
     createdAt: doc.createdAt,
@@ -395,6 +423,31 @@ export async function getMyEvents(actor: AuthUser, query: ListEventsQuery) {
 // ── POST /api/v1/events ───────────────────────────────────────────────────────
 
 export async function createEvent(actor: AuthUser, body: CreateEventBody): Promise<EventDetail> {
+  let clubDoc: { _id: mongoose.Types.ObjectId; name: string; facultyCoordinatorId: mongoose.Types.ObjectId; isActive: boolean } | null = null;
+
+  if (actor.role === 'student') {
+    if (!body.clubId) {
+      throw new ForbiddenError('Students can only create events on behalf of a verified club.');
+    }
+    clubDoc = await Club.findById(body.clubId).select('name facultyCoordinatorId isActive').lean();
+    if (!clubDoc || !clubDoc.isActive) {
+      throw new NotFoundError('Club');
+    }
+    const isVerifiedMember = await ClubMembership.exists({
+      studentId: new mongoose.Types.ObjectId(actor.id),
+      clubId: clubDoc._id,
+      status: 'verified',
+    });
+    if (!isVerifiedMember) {
+      throw new ForbiddenError('You must be a verified member of this club to post events on its behalf.');
+    }
+  } else if (body.clubId) {
+    clubDoc = await Club.findById(body.clubId).select('name facultyCoordinatorId isActive').lean();
+    if (!clubDoc || !clubDoc.isActive) {
+      throw new NotFoundError('Club');
+    }
+  }
+
   // registrationDeadline defaults to deadline if not provided (SDE suggestion #6)
   const registrationDeadline =
     body.registrationDeadline ?? body.deadline ?? undefined;
@@ -403,10 +456,12 @@ export async function createEvent(actor: AuthUser, body: CreateEventBody): Promi
   const link = body.link === '' ? undefined : body.link;
   const bannerImageUrl = body.bannerImageUrl === '' ? undefined : body.bannerImageUrl;
 
+  const initialStatus = actor.role === 'student' ? 'pending_approval' : 'draft';
+
   const event = await Event.create({
     title: body.title,
     type: body.type,
-    organizer: body.organizer,
+    organizer: body.organizer ?? (clubDoc ? clubDoc.name : undefined),
     deadline: body.deadline,
     eventDate: body.eventDate,
     eligibility: body.eligibility ?? { branches: [], years: [] },
@@ -421,15 +476,28 @@ export async function createEvent(actor: AuthUser, body: CreateEventBody): Promi
     registrationMode: body.registrationMode ?? 'external',
     registrationDeadline,
     postedBy: actor.id,
-    status: 'draft',
+    clubId: clubDoc ? clubDoc._id : undefined,
+    createdByRole: actor.role,
+    status: initialStatus,
     // ── F-3: stored only when event was created via Paste-to-Post ────────────
     // rawMessage is NEVER sent back to students (excluded in toEventCard).
     ...(body.rawMessage ? { rawMessage: body.rawMessage } : {}),
     ...(body.extraction ? { extraction: body.extraction } : {}),
   });
 
+  if (actor.role === 'student' && clubDoc) {
+    sendNotification(clubDoc.facultyCoordinatorId.toString(), {
+      type: 'club_event_submitted',
+      eventId: event._id.toString(),
+      eventTitle: event.title,
+      clubName: clubDoc.name,
+      studentName: actor.name,
+    });
+  }
+
   const populated = await Event.findById(event._id)
     .populate<{ postedBy: { _id: mongoose.Types.ObjectId; name: string } }>('postedBy', 'name')
+    .populate('clubId', 'name')
     .lean();
 
   return {
@@ -458,8 +526,14 @@ export async function updateEvent(
 
   assertOwnerOrAdmin(event, actor);
 
-  // Only draft and published events can be edited
-  if (
+  // Students can only edit their own club events while pending_approval or rejected
+  if (actor.role === 'student') {
+    if (event.status !== 'pending_approval' && event.status !== 'rejected') {
+      throw new ConflictError(
+        `Students can only edit club events while pending approval or rejected. Current status: '${event.status}'.`,
+      );
+    }
+  } else if (
     event.status === 'registration_closed' ||
     event.status === 'concluded' ||
     event.status === 'archived'
@@ -490,6 +564,9 @@ export async function updateEvent(
     ...(body.requiresFemale !== undefined && { requiresFemale: body.requiresFemale }),
     ...(body.registrationMode !== undefined && { registrationMode: body.registrationMode }),
     ...(body.registrationDeadline !== undefined && { registrationDeadline: body.registrationDeadline }),
+    ...(actor.role === 'student' && event.status === 'rejected'
+      ? { status: 'pending_approval', rejectionReason: undefined }
+      : {}),
   };
 
   const updated = await Event.findByIdAndUpdate(id, { $set: updates }, { new: true })
@@ -523,9 +600,15 @@ export async function publishEvent(actor: AuthUser, id: string): Promise<EventDe
 
   assertOwnerOrAdmin(event, actor);
 
-  if (event.status !== 'draft') {
+  if (actor.role === 'student') {
+    if (event.status !== 'approved') {
+      throw new ForbiddenError(
+        `Your club event must be approved by the faculty coordinator before publishing. Current status: '${event.status}'.`,
+      );
+    }
+  } else if (event.status !== 'draft' && event.status !== 'approved') {
     throw new ConflictError(
-      `Only draft events can be published. Current status: '${event.status}'.`,
+      `Only draft or approved events can be published. Current status: '${event.status}'.`,
     );
   }
 
@@ -541,6 +624,7 @@ export async function publishEvent(actor: AuthUser, id: string): Promise<EventDe
     { new: true },
   )
     .populate<{ postedBy: { _id: mongoose.Types.ObjectId; name: string } }>('postedBy', 'name')
+    .populate('clubId', 'name')
     .lean();
 
   if (!updated) throw new NotFoundError('Event not found.');
@@ -552,6 +636,169 @@ export async function publishEvent(actor: AuthUser, id: string): Promise<EventDe
   // Eligibility scoping is a feed concern, not a notification concern.
   void notifyMatchingStudents(id, updated.title);
   invalidateAllHomeCaches(); // all student home feeds may show this event
+
+  return {
+    ...toEventCard(
+      updated as unknown as IEvent & { postedBy: { _id: mongoose.Types.ObjectId; name: string } },
+      false,
+    ),
+    rawMessage: undefined,
+  };
+}
+
+// ── GET /api/v1/events/club-pending ───────────────────────────────────────────
+
+export async function getClubPendingEvents(actor: AuthUser): Promise<EventCard[]> {
+  const clubFilter =
+    actor.role === 'admin'
+      ? {}
+      : { facultyCoordinatorId: new mongoose.Types.ObjectId(actor.id) };
+
+  const clubs = await Club.find(clubFilter).select('_id').lean();
+  const clubIds = clubs.map((c) => c._id);
+  if (clubIds.length === 0) return [];
+
+  const docs = await Event.find({
+    clubId: { $in: clubIds },
+    status: 'pending_approval',
+    deletedAt: { $exists: false },
+  })
+    .populate<{ postedBy: { _id: mongoose.Types.ObjectId; name: string } }>('postedBy', 'name')
+    .populate('clubId', 'name')
+    .sort({ createdAt: 1 })
+    .lean();
+
+  return docs.map((d) =>
+    toEventCard(d as unknown as IEvent & { postedBy: { _id: mongoose.Types.ObjectId; name: string } }, false),
+  );
+}
+
+// ── PATCH /api/v1/events/:id/approve ──────────────────────────────────────────
+
+export async function approveClubEvent(
+  actor: AuthUser,
+  id: string,
+  mode: 'publish_now' | 'allow_student_publish',
+): Promise<EventDetail> {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new NotFoundError('Event not found.');
+  }
+
+  const event = await Event.findOne({ _id: id, deletedAt: { $exists: false } });
+  if (!event) throw new NotFoundError('Event not found.');
+  if (!event.clubId) {
+    throw new ConflictError('Only club-submitted events can be approved through this endpoint.');
+  }
+  if (event.status !== 'pending_approval') {
+    throw new ConflictError(`Only pending_approval events can be approved. Current status: '${event.status}'.`);
+  }
+
+  const club = await Club.findById(event.clubId).select('name facultyCoordinatorId').lean();
+  if (!club) throw new NotFoundError('Club');
+
+  if (actor.role !== 'admin' && club.facultyCoordinatorId.toString() !== actor.id) {
+    throw new ForbiddenError('Only the assigned faculty coordinator for this club can approve its events.');
+  }
+
+  if (mode === 'publish_now' && (!event.title || !event.deadline)) {
+    throw new ValidationError('An event must have a title and a deadline before it can be published.');
+  }
+
+  const nextStatus = mode === 'publish_now' ? 'published' : 'approved';
+
+  const updated = await Event.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        status: nextStatus,
+        approvedBy: new mongoose.Types.ObjectId(actor.id),
+        approvedAt: new Date(),
+        rejectionReason: undefined,
+      },
+    },
+    { new: true },
+  )
+    .populate<{ postedBy: { _id: mongoose.Types.ObjectId; name: string } }>('postedBy', 'name')
+    .populate('clubId', 'name')
+    .lean();
+
+  if (!updated) throw new NotFoundError('Event not found.');
+
+  if (nextStatus === 'published') {
+    invalidateFeedCache();
+    invalidateCachePrefix('analytics:');
+    void notifyMatchingStudents(id, updated.title);
+    invalidateAllHomeCaches();
+  }
+
+  sendNotification(event.postedBy.toString(), {
+    type: 'club_event_update',
+    eventId: id,
+    eventTitle: updated.title,
+    clubName: club.name,
+    status: nextStatus,
+  });
+
+  return {
+    ...toEventCard(
+      updated as unknown as IEvent & { postedBy: { _id: mongoose.Types.ObjectId; name: string } },
+      false,
+    ),
+    rawMessage: undefined,
+  };
+}
+
+// ── PATCH /api/v1/events/:id/reject ───────────────────────────────────────────
+
+export async function rejectClubEvent(
+  actor: AuthUser,
+  id: string,
+  reason: string,
+): Promise<EventDetail> {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new NotFoundError('Event not found.');
+  }
+
+  const event = await Event.findOne({ _id: id, deletedAt: { $exists: false } });
+  if (!event) throw new NotFoundError('Event not found.');
+  if (!event.clubId) {
+    throw new ConflictError('Only club-submitted events can be rejected through this endpoint.');
+  }
+  if (event.status !== 'pending_approval') {
+    throw new ConflictError(`Only pending_approval events can be rejected. Current status: '${event.status}'.`);
+  }
+
+  const club = await Club.findById(event.clubId).select('name facultyCoordinatorId').lean();
+  if (!club) throw new NotFoundError('Club');
+
+  if (actor.role !== 'admin' && club.facultyCoordinatorId.toString() !== actor.id) {
+    throw new ForbiddenError('Only the assigned faculty coordinator for this club can reject its events.');
+  }
+
+  const updated = await Event.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        status: 'rejected',
+        rejectionReason: reason,
+      },
+    },
+    { new: true },
+  )
+    .populate<{ postedBy: { _id: mongoose.Types.ObjectId; name: string } }>('postedBy', 'name')
+    .populate('clubId', 'name')
+    .lean();
+
+  if (!updated) throw new NotFoundError('Event not found.');
+
+  sendNotification(event.postedBy.toString(), {
+    type: 'club_event_update',
+    eventId: id,
+    eventTitle: updated.title,
+    clubName: club.name,
+    status: 'rejected',
+    reason,
+  });
 
   return {
     ...toEventCard(

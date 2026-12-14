@@ -143,6 +143,7 @@ function MyEventRow({ event, onEdit, onView }: MyEventRowProps) {
   const { mutateAsync: deleteEvent } = useDeleteEvent();
 
   const isDraft     = event.status === 'draft';
+  const isApproved  = event.status === 'approved';
   const isPublished = event.status === 'published';
   const isClosed    = event.status === 'registration_closed' || event.status === 'concluded' || event.status === 'archived';
 
@@ -158,11 +159,14 @@ function MyEventRow({ event, onEdit, onView }: MyEventRowProps) {
   }
 
   const statusConfig: Record<EventStatus, { label: string; bg: string }> = {
-    draft:                { label: 'Draft',         bg: 'bg-surface-container-high text-on-surface-variant' },
-    published:            { label: 'Live',           bg: 'bg-primary-fixed text-on-primary-fixed-variant' },
-    registration_closed:  { label: 'Reg. Closed',   bg: 'bg-secondary-container text-on-secondary-container' },
-    concluded:            { label: 'Concluded',      bg: 'bg-surface-container-high text-on-surface-variant' },
-    archived:             { label: 'Archived',       bg: 'bg-surface-container text-on-surface-variant' },
+    draft:                { label: 'Draft',            bg: 'bg-surface-container-high text-on-surface-variant' },
+    pending_approval:     { label: 'Pending Faculty',  bg: 'bg-amber-50 text-amber-700' },
+    approved:             { label: 'Approved · Ready', bg: 'bg-emerald-50 text-emerald-700' },
+    rejected:             { label: 'Rejected',         bg: 'bg-error-container/40 text-error' },
+    published:            { label: 'Live',             bg: 'bg-primary-fixed text-on-primary-fixed-variant' },
+    registration_closed:  { label: 'Reg. Closed',      bg: 'bg-secondary-container text-on-secondary-container' },
+    concluded:            { label: 'Concluded',        bg: 'bg-surface-container-high text-on-surface-variant' },
+    archived:             { label: 'Archived',         bg: 'bg-surface-container text-on-surface-variant' },
   };
 
   const sc = statusConfig[event.status];
@@ -225,7 +229,7 @@ function MyEventRow({ event, onEdit, onView }: MyEventRowProps) {
           </button>
         )}
 
-        {isDraft && (
+        {(isDraft || isApproved) && (
           <button
             id={`my-event-publish-${event.id}`}
             onClick={handlePublish}

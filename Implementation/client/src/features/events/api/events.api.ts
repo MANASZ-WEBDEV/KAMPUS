@@ -66,9 +66,30 @@ export async function uploadEventBanner(file: File): Promise<string> {
   return res.data.data.url;
 }
 
-/** PATCH /events/:id/publish — publish a draft */
+/** PATCH /events/:id/publish — publish a draft or approved club event */
 export async function publishEvent(id: string): Promise<EventDetail> {
   const res = await apiClient.patch<{ data: EventDetail }>(`/events/${id}/publish`);
+  return res.data.data;
+}
+
+/** GET /events/club-pending — student-submitted club events awaiting faculty approval */
+export async function getClubPendingEvents(): Promise<EventCard[]> {
+  const res = await apiClient.get<{ data: EventCard[] }>('/events/club-pending');
+  return res.data.data;
+}
+
+/** PATCH /events/:id/approve — faculty approves club event (publish_now | allow_student_publish) */
+export async function approveClubEvent(
+  id: string,
+  mode: 'publish_now' | 'allow_student_publish',
+): Promise<EventDetail> {
+  const res = await apiClient.patch<{ data: EventDetail }>(`/events/${id}/approve`, { mode });
+  return res.data.data;
+}
+
+/** PATCH /events/:id/reject — faculty rejects club event with reason */
+export async function rejectClubEvent(id: string, reason: string): Promise<EventDetail> {
+  const res = await apiClient.patch<{ data: EventDetail }>(`/events/${id}/reject`, { reason });
   return res.data.data;
 }
 

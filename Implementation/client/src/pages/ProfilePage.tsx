@@ -13,6 +13,7 @@ import { EventTypeBadge } from '@/features/events/components/EventStatusBadge';
 import type { EventCard, EventFeedPage, EventStatus } from '@/features/events/types';
 import { useMyPoints } from '@/features/analytics/hooks/useAnalytics';
 import { PointsTrendChart } from '@/features/analytics/components/PointsTrendChart';
+import { ClubBadgesSection } from '@/features/clubs/components/ClubBadgesSection';
 import { AppBar } from '@/components/layout/AppBar';
 import { BottomNav } from '@/components/layout/BottomNav';
 
@@ -382,11 +383,14 @@ export default function ProfilePage() {
           const recentEvents = myEvents.slice(0, 4);
 
           const statusBadge: Record<EventStatus, { label: string; cls: string }> = {
-            draft:               { label: 'Draft',       cls: 'bg-surface-container-high text-on-surface-variant' },
-            published:           { label: 'Live',        cls: 'bg-primary-fixed text-on-primary-fixed-variant' },
-            registration_closed: { label: 'Reg. Closed', cls: 'bg-secondary-container text-on-secondary-container' },
-            concluded:           { label: 'Concluded',   cls: 'bg-surface-container-high text-on-surface-variant' },
-            archived:            { label: 'Archived',    cls: 'bg-surface-container text-on-surface-variant' },
+            draft:               { label: 'Draft',            cls: 'bg-surface-container-high text-on-surface-variant' },
+            pending_approval:    { label: 'Pending Faculty',  cls: 'bg-amber-50 text-amber-700' },
+            approved:            { label: 'Approved · Ready', cls: 'bg-emerald-50 text-emerald-700' },
+            rejected:            { label: 'Rejected',         cls: 'bg-error-container/40 text-error' },
+            published:           { label: 'Live',             cls: 'bg-primary-fixed text-on-primary-fixed-variant' },
+            registration_closed: { label: 'Reg. Closed',      cls: 'bg-secondary-container text-on-secondary-container' },
+            concluded:           { label: 'Concluded',        cls: 'bg-surface-container-high text-on-surface-variant' },
+            archived:            { label: 'Archived',         cls: 'bg-surface-container text-on-surface-variant' },
           };
 
           return (
@@ -600,6 +604,44 @@ export default function ProfilePage() {
             ))}
           </div>
         )}
+
+        {/* ═══════════════════════════════════════════════════════════════
+            CLUBS & POSITIONS (student self-management + faculty/admin shortcut)
+        ═══════════════════════════════════════════════════════════════ */}
+        <div className="mt-6">
+          {!isFaculty ? (
+            <ClubBadgesSection />
+          ) : (
+            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/20 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-headline text-base font-semibold text-on-surface">
+                  Club Verifications &amp; Event Approvals
+                </h2>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  Review student club position claims and student-submitted club events.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate('/clubs/reviews')}
+                  className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90"
+                >
+                  Open Club Reviews
+                </button>
+                {role === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/clubs/manage')}
+                    className="px-4 py-2 rounded-xl bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/15"
+                  >
+                    Manage Clubs
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* ═══════════════════════════════════════════════════════════════
             MY POINTS OVER TIME

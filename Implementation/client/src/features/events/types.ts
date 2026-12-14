@@ -10,6 +10,9 @@ export type EventType =
 
 export type EventStatus =
   | 'draft'
+  | 'pending_approval'
+  | 'approved'
+  | 'rejected'
   | 'published'
   | 'registration_closed'   // registrationDeadline passed; event upcoming
   | 'concluded'             // eventDate passed; post-event
@@ -68,6 +71,12 @@ export interface EventCard {
   registrationDeadline?: string;
   counters: EventCounters;
   status: EventStatus;
+  clubId?: string;
+  clubName?: string;
+  createdByRole?: 'student' | 'faculty' | 'dept_head' | 'admin';
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectionReason?: string;
   postedBy: EventPoster;
   /** Point-of-contact coordinators shown on event cards and detail pages */
   coordinators?: Coordinator[];

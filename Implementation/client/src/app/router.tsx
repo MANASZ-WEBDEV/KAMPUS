@@ -60,6 +60,10 @@ const SettingsPage         = lazy(() => import('@/features/admin/pages/SettingsP
 const SafetyReportsPage    = lazy(() => import('@/features/admin/pages/SafetyReportsPage'));
 const AuditLogPage         = lazy(() => import('@/features/admin/pages/AuditLogPage'));
 
+// Clubs & Positions
+const FacultyClubQueuePage = lazy(() => import('@/features/clubs/pages/FacultyClubQueuePage'));
+const AdminClubsPage       = lazy(() => import('@/features/clubs/pages/AdminClubsPage'));
+
 
 // ── Loading fallback ──────────────────────────────────────────────────────────
 
@@ -111,15 +115,15 @@ export function AppRouter() {
           {/* ── F-2: Events + Student Home ──────────────────────────────────────────── */}
           <Route path="/home"           element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
           <Route path="/events"          element={<ProtectedRoute><EventFeedPage /></ProtectedRoute>} />
-          <Route path="/events/my"       element={<ProtectedRoute roles={['faculty','dept_head','admin']}><MyEventsPage /></ProtectedRoute>} />
-          <Route path="/events/new"      element={<ProtectedRoute roles={['faculty','dept_head','admin']}><FacultyPostEventPage /></ProtectedRoute>} />
+          <Route path="/events/my"       element={<ProtectedRoute roles={['student','faculty','dept_head','admin']}><MyEventsPage /></ProtectedRoute>} />
+          <Route path="/events/new"      element={<ProtectedRoute roles={['student','faculty','dept_head','admin']}><FacultyPostEventPage /></ProtectedRoute>} />
           <Route path="/events/propose"  element={<ProtectedRoute><ProposeEventPage /></ProtectedRoute>} />
 
           {/* ── F-3: Paste-to-Post — MUST be before /events/:id ─────────────────────── */}
           <Route path="/events/paste"    element={<ProtectedRoute roles={['faculty','dept_head','admin']}><PasteToPostPage /></ProtectedRoute>} />
 
           <Route path="/events/:id"      element={<ProtectedRoute><EventDetailPage /></ProtectedRoute>} />
-          <Route path="/events/:id/edit" element={<ProtectedRoute roles={['faculty','dept_head','admin']}><FacultyEditEventPage /></ProtectedRoute>} />
+          <Route path="/events/:id/edit" element={<ProtectedRoute roles={['student','faculty','dept_head','admin']}><FacultyEditEventPage /></ProtectedRoute>} />
 
           {/* ── F-4: Team Finder ──────────────────────────────────────────── */}
           {/* Global squad discovery page (/teams) */}
@@ -217,6 +221,10 @@ export function AppRouter() {
           <Route path="/admin/settings" element={<ProtectedRoute roles={['admin']}><SettingsPage /></ProtectedRoute>} />
           <Route path="/admin/reports" element={<ProtectedRoute roles={['admin']}><SafetyReportsPage /></ProtectedRoute>} />
           <Route path="/admin/audit" element={<ProtectedRoute roles={['admin']}><AuditLogPage /></ProtectedRoute>} />
+
+          {/* ── Clubs & Positions ────────────────────────────────────────── */}
+          <Route path="/clubs/reviews" element={<ProtectedRoute roles={['faculty', 'dept_head', 'admin']}><FacultyClubQueuePage /></ProtectedRoute>} />
+          <Route path="/clubs/manage"  element={<ProtectedRoute roles={['admin']}><AdminClubsPage /></ProtectedRoute>} />
 
           {/* ── Root: authenticated users go to /home ─────────────────── */}
           <Route path="/" element={<Navigate to="/home" replace />} />

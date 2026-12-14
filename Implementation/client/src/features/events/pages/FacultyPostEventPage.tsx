@@ -6,6 +6,7 @@ import { EVENTS_QUERY_KEY } from '../hooks/useEvents';
 import { publishEvent } from '../api/events.api';
 import type { CreateEventInput, EventType, Coordinator, RegistrationMode } from '../types';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { useMyClubMemberships } from '@/features/clubs/hooks/useClubs';
 import { AppBar } from '@/components/layout/AppBar';
 import { BottomNav } from '@/components/layout/BottomNav';
 import { EventBannerUploader } from '../components/EventBannerUploader';
@@ -39,6 +40,10 @@ export default function FacultyPostEventPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { user } = useAuth();
+  const isStudent = user?.role === 'student';
+  const { data: myMemberships = [] } = useMyClubMemberships(isStudent);
+  const verifiedClubs = myMemberships.filter((m) => m.status === 'verified' && m.clubId);
+  const [selectedClubId, setSelectedClubId] = useState('');
   const { mutateAsync: createEvent, isPending } = useCreateEvent();
 
   const [form, setForm] = useState<CreateEventInput>({
@@ -131,7 +136,7 @@ export default function FacultyPostEventPage() {
 
       const mergedCoordinators = [...selfCoord, ...manualCoords];
 
-      const payload: CreateEventInput = {
+      const payload: CreateEventInput & { clubId?: string } = {
         ...form,
         organizer:        form.organizer?.trim() || undefined,
         fee:              form.fee?.trim() || (form.link?.trim() ? '0' : undefined),
@@ -147,10 +152,11 @@ export default function FacultyPostEventPage() {
         coordinators:     mergedCoordinators.length > 0 ? mergedCoordinators : undefined,
         requiresFemale:   form.requiresFemale ?? false,
         registrationMode: form.registrationMode ?? 'in_app',
+        ...(selectedClubId ? { clubId: selectedClubId } : {}),
       };
 
       const created = await createEvent(payload);
-      if (submitMode === 'publish') {
+      if (!isStudent && submitMode === 'publish') {
         setIsPublishing(true);
         await publishEvent(created.id);
         void qc.invalidateQueries({ queryKey: [EVENTS_QUERY_KEY] });
@@ -567,6 +573,36 @@ export default function FacultyPostEventPage() {
               </div>
             </div>
 
+            {isStudent && (
+              <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/20 p-4 flex flex-col gap-2">
+                <label className="text-xs font-semibold text-on-surface">
+                  Posting on behalf of Verified Club *
+                </label>
+                {verifiedClubs.length === 0 ? (
+                  <p className="text-xs text-error">
+                    You need at least one verified club membership on your profile before posting a club event.
+                  </p>
+                ) : (
+                  <select
+                    required
+                    value={selectedClubId}
+                    onChange={(e) => setSelectedClubId(e.target.value)}
+                    className="px-3 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-sm text-on-surface"
+                  >
+                    <option value="">Select your verified club…</option>
+                    {verifiedClubs.map((m) => (
+                      <option key={m._id} value={m.clubId._id}>
+                        {m.clubId.name} — {m.position}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <p className="text-[11px] text-on-surface-variant">
+                  Your event will be sent to the club&apos;s faculty coordinator for approval before publishing.
+                </p>
+              </div>
+            )}
+
             {/* Action Buttons */}
             <div className="flex flex-wrap sm:flex-nowrap gap-3 pt-1 pb-4">
               <button
@@ -578,33 +614,41 @@ export default function FacultyPostEventPage() {
                 Cancel
               </button>
 
-              <button
-                type="submit"
-                id="manual-save-draft"
-                onClick={() => setSubmitMode('draft')}
-                disabled={isPending || isPublishing || !form.title || !form.deadline}
-                className="h-12 px-5 rounded-xl bg-surface-container text-on-surface border border-outline-variant/30 font-label-lg text-sm font-semibold hover:bg-surface-container-high active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
-              >
-                <span className="material-symbols-outlined text-[18px]">save</span>
-                {isPending && submitMode === 'draft' ? 'Saving…' : 'Save Draft'}
-              </button>
+              {!isStudent && (
+                <button
+                  type="submit"
+                  id="manual-save-draft"
+                  onClick={() => setSubmitMode('draft')}
+                  disabled={isPending || isPublishing || !form.title || !form.deadline}
+                  className="h-12 px-5 rounded-xl bg-surface-container text-on-surface border border-outline-variant/30 font-label-lg text-sm font-semibold hover:bg-surface-container-high active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <span className="material-symbols-outlined text-[18px]">save</span>
+                  {isPending && submitMode === 'draft' ? 'Saving…' : 'Save Draft'}
+                </button>
+              )}
 
               <button
                 type="submit"
                 id="manual-publish-submit"
-                onClick={() => setSubmitMode('publish')}
-                disabled={isPending || isPublishing || !form.title || !form.deadline}
+                onClick={() => setSubmitMode(isStudent ? 'draft' : 'publish')}
+                disabled={
+                  isPending ||
+                  isPublishing ||
+                  !form.title ||
+                  !form.deadline ||
+                  (isStudent && !selectedClubId)
+                }
                 className="flex-1 h-12 rounded-xl bg-primary text-on-primary font-label-lg text-sm font-bold shadow-md hover:opacity-90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 {(isPending && submitMode === 'publish') || isPublishing ? (
                   <>
                     <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>
-                    Publishing…
+                    {isStudent ? 'Submitting…' : 'Publishing…'}
                   </>
                 ) : (
                   <>
                     <span className="material-symbols-outlined text-[20px]">publish</span>
-                    Publish Event
+                    {isStudent ? 'Submit for Faculty Approval' : 'Publish Event'}
                   </>
                 )}
               </button>

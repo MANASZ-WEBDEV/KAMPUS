@@ -1,0 +1,20 @@
+# ── Reference / prototype folders (not part of the implementation) ────────────
+cip---campus-innovation-*/
+stitch_campus_innovation_platform_pwa/
+stitch_campus_innovation_platform_pwa (1)/
+
+# ── Windows system files ───────────────────────────────────────────────────────
+desktop.ini
+Thumbs.db
+
+# ── macOS system files ─────────────────────────────────────────────────────────
+.DS_Store
+
+# ── Generated dev tokens (never commit) ───────────────────────────────────────
+**/scripts/admin-token.txt
+**/scripts/faculty-tokens.txt
+
+/Implementation/scripts/
+/UI desktop View and Code/
+/r/
+/Documentations/

@@ -9,8 +9,12 @@ export type NotificationType =
   | 'link_update'        // link accepted or declined
   | 'credential_update'  // credential verified or rejected
   | 'link_expiring'      // pending link expires tomorrow
-  | 'team_invite'        // invited to join a team registration
-  | 'team_member_joined';// a pending member confirmed their place
+  | 'team_invite'               // invited to join a team registration
+  | 'team_member_joined'        // a pending member confirmed their place
+  | 'club_membership_requested' // student requested club + position verification
+  | 'club_membership_update'    // faculty verified or rejected club membership
+  | 'club_event_submitted'      // student submitted club event for faculty approval
+  | 'club_event_update';        // faculty approved or rejected club event
 
 export interface INotification {
   _id:      Types.ObjectId;
@@ -29,7 +33,20 @@ const notificationSchema = new Schema<INotification>(
     userId:  { type: Schema.Types.ObjectId, ref: 'User', required: true },
     type: {
       type: String,
-      enum: ['event_new', 'deadline', 'link_received', 'link_update', 'credential_update', 'link_expiring', 'team_invite', 'team_member_joined'],
+      enum: [
+        'event_new',
+        'deadline',
+        'link_received',
+        'link_update',
+        'credential_update',
+        'link_expiring',
+        'team_invite',
+        'team_member_joined',
+        'club_membership_requested',
+        'club_membership_update',
+        'club_event_submitted',
+        'club_event_update',
+      ],
       required: true,
     },
     payload: { type: Schema.Types.Mixed, required: true },

@@ -12,6 +12,9 @@ export type EventType =
 
 export type EventStatus =
   | 'draft'
+  | 'pending_approval'      // student-submitted club event awaiting faculty review
+  | 'approved'              // faculty approved for student to publish when ready
+  | 'rejected'              // faculty rejected student-submitted club event
   | 'published'
   | 'registration_closed'   // registrationDeadline passed; event not yet held
   | 'concluded'             // eventDate passed; post-event state
@@ -61,6 +64,11 @@ export interface IEvent {
     usedFallback: boolean;       // true if regex fallback was used
   };
   postedBy: Types.ObjectId;      // ref → User
+  clubId?: Types.ObjectId;       // ref → Club (set for student-submitted club events)
+  createdByRole: 'student' | 'faculty' | 'dept_head' | 'admin';
+  approvedBy?: Types.ObjectId;   // ref → User (faculty coordinator who approved)
+  approvedAt?: Date;
+  rejectionReason?: string;
   status: EventStatus;
   deletedAt?: Date;              // soft-delete — null = active
   createdAt: Date;
@@ -149,9 +157,40 @@ const eventSchema = new Schema<IEvent>(
       required: true,
     },
 
+    clubId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Club',
+      default: undefined,
+      index: true,
+    },
+
+    createdByRole: {
+      type: String,
+      enum: ['student', 'faculty', 'dept_head', 'admin'],
+      default: 'faculty',
+    },
+
+    approvedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      default: undefined,
+    },
+
+    approvedAt: { type: Date, default: undefined },
+    rejectionReason: { type: String, trim: true, maxlength: 500, default: undefined },
+
     status: {
       type: String,
-      enum: ['draft', 'published', 'registration_closed', 'concluded', 'archived'],
+      enum: [
+        'draft',
+        'pending_approval',
+        'approved',
+        'rejected',
+        'published',
+        'registration_closed',
+        'concluded',
+        'archived',
+      ],
       default: 'draft',
       index: true,
     },
@@ -171,8 +210,11 @@ eventSchema.index({ status: 1, deadline: 1 });
 // Type filter within the feed
 eventSchema.index({ type: 1, deadline: 1 });
 
-// "My events" for faculty — own events by creation time
+// "My events" for faculty/students — own events by creation time
 eventSchema.index({ postedBy: 1, createdAt: -1 });
+
+// Club approval queue for faculty coordinators
+eventSchema.index({ clubId: 1, status: 1, createdAt: -1 });
 
 // Soft-delete admin view (sparse = only documents that have deletedAt are indexed)
 eventSchema.index({ deletedAt: 1 }, { sparse: true });

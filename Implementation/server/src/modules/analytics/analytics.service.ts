@@ -108,6 +108,7 @@ async function computeDeptEventCounts(
   const match: Record<string, unknown> = {
     deletedAt: { $exists: false },
     status:    { $in: ['published', 'registration_closed', 'concluded', 'archived'] },
+    createdByRole: { $ne: 'student' },
   };
   if (year > 0) {
     match.createdAt = {
@@ -402,6 +403,7 @@ export async function getMyPoints(user: AuthUser): Promise<UserPointsSummary> {
       postedBy:  userOid,
       deletedAt: { $exists: false },
       status:    { $in: ['published', 'registration_closed', 'concluded', 'archived'] },
+      createdByRole: { $ne: 'student' },
     }),
   ]);
 
@@ -455,6 +457,7 @@ export async function getContributorLeaderboard({
   const eventMatch: Record<string, unknown> = {
     deletedAt: { $exists: false },
     status:    { $in: ['published', 'registration_closed', 'concluded', 'archived'] },
+    createdByRole: { $ne: 'student' },
   };
   if (year > 0) {
     eventMatch.createdAt = {
@@ -474,7 +477,7 @@ export async function getContributorLeaderboard({
       { $group: { _id: { userId: '$studentId', tier: '$tier' }, count: { $sum: 1 } } },
     ]),
     Event.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
-      { $match: eventMatch },
+      { $match: { ...eventMatch, createdByRole: { $ne: 'student' } } },
       { $group: { _id: '$postedBy', count: { $sum: 1 } } },
     ]),
   ]);
@@ -607,6 +610,7 @@ export async function getPointsTimeseries(
   const eventMatch: Record<string, unknown> = {
     deletedAt: { $exists: false },
     status:    { $in: ['published', 'registration_closed', 'concluded', 'archived'] },
+    createdByRole: { $ne: 'student' },
     createdAt: { $gte: startDate, $lte: endDate },
   };
 

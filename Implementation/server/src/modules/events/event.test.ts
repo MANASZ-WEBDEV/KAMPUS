@@ -547,12 +547,13 @@ describe('GET /api/v1/events/my', () => {
     expect(titles).toContain('My Draft');
   });
 
-  it('student cannot access /my — 403', async () => {
+  it('student gets own club events list (empty when none submitted) — 200', async () => {
     const res = await request(app)
       .get('/api/v1/events/my')
       .set('Authorization', `Bearer ${studentToken}`);
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
+    expect(res.body.data.items).toEqual([]);
   });
 });
 

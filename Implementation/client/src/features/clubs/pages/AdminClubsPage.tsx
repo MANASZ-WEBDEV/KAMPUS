@@ -95,7 +95,7 @@ export default function AdminClubsPage() {
     <div className="min-h-screen bg-surface pb-24 md:pb-10">
       <AppBar />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 flex flex-col gap-6">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-20 flex flex-col gap-6">
         <div>
           <h1 className="font-headline text-2xl font-bold text-on-surface">Manage Campus Clubs</h1>
           <p className="text-sm text-on-surface-variant mt-0.5">

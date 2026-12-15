@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://ampus-api.whymanas.tech/api/:path*"
+      "destination": "https://kampus-6vvz.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",

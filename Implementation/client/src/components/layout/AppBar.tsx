@@ -25,12 +25,15 @@ interface QuickAction {
 const FACULTY_QUICK_ACTIONS: QuickAction[] = [
   { id: 'qa-d-post-event',   label: 'Post Event',    icon: 'campaign',             to: '/events/paste' },
   { id: 'qa-d-my-events',    label: 'My Events',     icon: 'event_note',           to: '/events/my'  },
+  { id: 'qa-d-club-reviews', label: 'Club Reviews',  icon: 'groups',               to: '/clubs/reviews' },
   { id: 'qa-d-verify-queue', label: 'Verify Queue',  icon: 'verified_user',        to: '/credentials/verify' },
   { id: 'qa-d-analytics',    label: 'Analytics',     icon: 'bar_chart',            to: '/analytics'  },
 ];
 
 const ADMIN_QUICK_ACTIONS: QuickAction[] = [
   { id: 'qa-d-post-event',   label: 'Post Event',    icon: 'campaign',             to: '/events/paste' },
+  { id: 'qa-d-club-reviews', label: 'Club Reviews',  icon: 'groups',               to: '/clubs/reviews' },
+  { id: 'qa-d-manage-clubs', label: 'Manage Clubs',  icon: 'diversity_3',          to: '/clubs/manage' },
   { id: 'qa-d-verify-queue', label: 'Verify Queue',  icon: 'verified_user',        to: '/credentials/verify' },
   { id: 'qa-d-analytics',    label: 'Analytics',     icon: 'bar_chart',            to: '/analytics'  },
   { id: 'qa-d-admin',        label: 'Admin Panel',   icon: 'admin_panel_settings', to: '/admin'      },
@@ -39,6 +42,7 @@ const ADMIN_QUICK_ACTIONS: QuickAction[] = [
 const STUDENT_QUICK_ACTIONS: QuickAction[] = [
   { id: 'qa-d-registrations',   label: 'My Registrations', icon: 'event_note', to: '/registrations'    },
   { id: 'qa-d-add-achievement', label: 'Add Certificate',  icon: 'add_task',   to: '/achievements/add' },
+  { id: 'qa-d-club-event',      label: 'Post Club Event',  icon: 'campaign',   to: '/events/new'       },
   { id: 'qa-d-browse',          label: 'Browse Events',    icon: 'explore',    to: '/events'           },
   { id: 'qa-d-find-team',       label: 'Find a Squad',     icon: 'groups',     to: '/teams'            },
 ];
@@ -110,12 +114,12 @@ export function AppBar({ subtitle = 'Incubator PWA' }: AppBarProps) {
         >
           <img
             src="/logo.jpg"
-            alt="CIP Logo"
-            className="w-9 h-9 rounded-lg object-cover shadow-[0_2px_8px_rgba(0,69,65,0.25)] shrink-0"
+            alt="KAMPUS Logo"
+            className="w-9 h-9 rounded-lg object-cover shadow-[0_2px_8px_rgba(136,19,55,0.25)] shrink-0"
           />
           <div className="flex flex-col leading-none">
             <span className="font-headline-sm text-sm text-primary leading-tight tracking-tight font-bold">
-              CIP
+              KAMPUS
             </span>
             <span className="font-label-sm text-xs text-on-surface-variant uppercase tracking-wider hidden sm:block">
               {isFaculty ? 'Faculty Portal' : subtitle}

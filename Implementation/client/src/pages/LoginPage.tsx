@@ -153,11 +153,11 @@ export default function LoginPage() {
           <div className="relative z-10 flex items-center gap-2.5">
             <img
               src="/logo.jpg"
-              alt="Campus Innovation Logo"
+              alt="KAMPUS Logo"
               className="w-10 h-10 rounded-lg object-cover shadow-sm shrink-0"
             />
             <div>
-              <span className="font-headline-sm text-headline-sm block leading-tight">Campus Innovation</span>
+              <span className="font-headline-sm text-headline-sm block leading-tight">KAMPUS</span>
               <span className="font-label-sm text-label-sm text-primary-fixed-dim uppercase tracking-wider block">Engineering Incubator Hub</span>
             </div>
           </div>
